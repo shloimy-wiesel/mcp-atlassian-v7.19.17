@@ -203,6 +203,46 @@ def test_from_env_pat_priority_over_oauth(caplog):
         assert "Both PAT and OAuth configured for Server/DC. Using PAT." in caplog.text
 
 
+def test_from_env_stateless_mode_server_dc():
+    """Test stateless mode with minimal OAuth config for Server/DC (no PAT required)."""
+    with patch.dict(
+        os.environ,
+        {
+            "CONFLUENCE_URL": "https://confluence.example.com",  # Server/DC URL
+            "ATLASSIAN_OAUTH_ENABLE": "true",  # Minimal OAuth - stateless mode
+        },
+        clear=True,
+    ):
+        config = ConfluenceConfig.from_env()
+        assert config.url == "https://confluence.example.com"
+        assert config.auth_type == "oauth"
+        assert config.personal_token is None
+        assert config.oauth_config is not None
+        # In stateless mode, auth is configured even without credentials
+        # because they will be provided per-request via headers
+        assert config.is_auth_configured() is True
+
+
+def test_from_env_stateless_mode_cloud():
+    """Test stateless mode with minimal OAuth config for Cloud (no API token required)."""
+    with patch.dict(
+        os.environ,
+        {
+            "CONFLUENCE_URL": "https://example.atlassian.net/wiki",  # Cloud URL
+            "ATLASSIAN_OAUTH_ENABLE": "true",  # Minimal OAuth - stateless mode
+        },
+        clear=True,
+    ):
+        config = ConfluenceConfig.from_env()
+        assert config.url == "https://example.atlassian.net/wiki"
+        assert config.auth_type == "oauth"
+        assert config.username is None
+        assert config.api_token is None
+        assert config.oauth_config is not None
+        # In stateless mode, auth is configured even without credentials
+        assert config.is_auth_configured() is True
+
+
 def test_from_env_with_client_cert():
     """Test loading config with client certificate settings from environment."""
     with patch.dict(
